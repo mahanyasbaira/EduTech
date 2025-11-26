@@ -1,0 +1,271 @@
+version: '3.8'
+
+services:
+  # PostgreSQL Database
+  postgres:
+    image: postgres:15-alpine
+    container_name: edutech-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-edutech_db}
+      POSTGRES_USER: ${POSTGRES_USER:-edutech_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edutech_postgres_password}
+      PGDATA: /var/lib/postgresql/data/pgdata
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./init-scripts/postgres:/docker-entrypoint-initdb.d
+    networks:
+      - edutech-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-edutech_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # MongoDB Database
+  mongodb:
+    image: mongo:6.0
+    container_name: edutech-mongodb
+    restart: unless-stopped
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: ${MONGO_INITDB_ROOT_USERNAME:-admin}
+      MONGO_INITDB_ROOT_PASSWORD: ${MONGO_INITDB_ROOT_PASSWORD:-edutech_mongo_password}
+    ports:
+      - "${MONGODB_PORT:-27017}:27017"
+    volumes:
+      - mongo-data:/data/db
+      - mongo-config:/data/configdb
+    networks:
+      - edutech-network
+    healthcheck:
+      test: echo 'db.runCommand("ping").ok' | mongosh localhost:27017/test --quiet
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # Redis Cache
+  redis:
+    image: redis:7-alpine
+    container_name: edutech-redis
+    restart: unless-stopped
+    command: redis-server --requirepass ${REDIS_PASSWORD:-edutech_redis_password}
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis-data:/data
+    networks:
+      - edutech-network
+    healthcheck:
+      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  # MinIO (S3-compatible storage)
+  minio:
+    image: minio/minio:latest
+    container_name: edutech-minio
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-minioadmin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+    ports:
+      - "${MINIO_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data:/data
+    networks:
+      - edutech-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Backend Service (Node.js + Express)
+  backend:
+    build:
+      context: ../../backend
+      dockerfile: ../devops/docker/Dockerfile.backend
+    container_name: edutech-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      PORT: ${BACKEND_PORT:-5000}
+      SOCKET_IO_PORT: ${BACKEND_SOCKET_PORT:-5001}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-edutech_db}
+      POSTGRES_USER: ${POSTGRES_USER:-edutech_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edutech_postgres_password}
+      MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-admin}:${MONGO_INITDB_ROOT_PASSWORD:-edutech_mongo_password}@mongodb:27017/edutech_chat?authSource=admin
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-edutech_redis_password}
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+      AI_ENGINE_URL: http://ai-engine:8000
+    ports:
+      - "${BACKEND_PORT:-5000}:5000"
+      - "${BACKEND_SOCKET_PORT:-5001}:5001"
+    volumes:
+      - ../../backend:/app
+      - /app/node_modules
+      - ../../logs:/app/logs
+    networks:
+      - edutech-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # AI Engine Service (FastAPI + Python)
+  ai-engine:
+    build:
+      context: ../../ai-engine
+      dockerfile: ../devops/docker/Dockerfile.ai-engine
+    container_name: edutech-ai-engine
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongodb:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    environment:
+      ENVIRONMENT: ${PYTHON_ENV:-development}
+      HOST: 0.0.0.0
+      PORT: ${AI_ENGINE_PORT:-8000}
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: ${POSTGRES_DB:-edutech_db}
+      POSTGRES_USER: ${POSTGRES_USER:-edutech_user}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-edutech_postgres_password}
+      MONGODB_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME:-admin}:${MONGO_INITDB_ROOT_PASSWORD:-edutech_mongo_password}@mongodb:27017/edutech_ai?authSource=admin
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-edutech_redis_password}
+      S3_ENDPOINT: http://minio:9000
+      S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-minioadmin}
+      S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-minioadmin123}
+    ports:
+      - "${AI_ENGINE_PORT:-8000}:8000"
+    volumes:
+      - ../../ai-engine:/app
+      - ../../logs:/app/logs
+    networks:
+      - edutech-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  # Admin Dashboard (Next.js)
+  admin-dashboard:
+    build:
+      context: ../../admin-dashboard
+      dockerfile: ../devops/docker/Dockerfile.admin
+    container_name: edutech-admin-dashboard
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      NODE_ENV: ${NODE_ENV:-development}
+      NEXT_PUBLIC_API_URL: http://localhost:${BACKEND_PORT:-5000}
+      NEXT_PUBLIC_SOCKET_URL: http://localhost:${BACKEND_SOCKET_PORT:-5001}
+    ports:
+      - "${ADMIN_DASHBOARD_PORT:-3001}:3000"
+    volumes:
+      - ../../admin-dashboard:/app
+      - /app/node_modules
+      - /app/.next
+    networks:
+      - edutech-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+
+  # Nginx Gateway
+  nginx-gateway:
+    image: nginx:alpine
+    container_name: edutech-nginx
+    restart: unless-stopped
+    depends_on:
+      - backend
+      - ai-engine
+      - admin-dashboard
+    ports:
+      - "${NGINX_PORT:-80}:80"
+      - "${NGINX_SSL_PORT:-443}:443"
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+      - ./nginx/conf.d:/etc/nginx/conf.d:ro
+      - ../../logs/nginx:/var/log/nginx
+    networks:
+      - edutech-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # Flutter Web (Optional)
+  flutter-web:
+    build:
+      context: ../../frontend-flutter
+      dockerfile: ../devops/docker/Dockerfile.flutter-web
+    container_name: edutech-flutter-web
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      FLUTTER_WEB_PORT: ${FLUTTER_WEB_PORT:-8080}
+    ports:
+      - "${FLUTTER_WEB_PORT:-8080}:8080"
+    volumes:
+      - ../../frontend-flutter:/app
+    networks:
+      - edutech-network
+    profiles:
+      - flutter-web
+
+networks:
+  edutech-network:
+    driver: bridge
+    ipam:
+      config:
+        - subnet: ${NETWORK_SUBNET:-172.28.0.0/16}
+
+volumes:
+  postgres-data:
+    driver: local
+  mongo-data:
+    driver: local
+  mongo-config:
+    driver: local
+  redis-data:
+    driver: local
+  minio-data:
+    driver: local

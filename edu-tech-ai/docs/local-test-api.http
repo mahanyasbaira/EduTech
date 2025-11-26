@@ -1,0 +1,446 @@
+###############################################################################
+# EduTech AI - Local API Testing
+# Use this file with REST Client extension in VS Code or similar HTTP clients
+###############################################################################
+
+@baseUrl = http://localhost:5000
+@aiEngineUrl = http://localhost:8000
+@socketUrl = http://localhost:5001
+
+# Variables (update these after login)
+@authToken = your_auth_token_here
+@studentId = student_id_here
+
+###############################################################################
+# HEALTH CHECKS
+###############################################################################
+
+### Backend Health Check
+GET {{baseUrl}}/health
+Content-Type: application/json
+
+### AI Engine Health Check
+GET {{aiEngineUrl}}/health
+Content-Type: application/json
+
+### AI Engine API Documentation
+GET {{aiEngineUrl}}/docs
+Content-Type: text/html
+
+###############################################################################
+# AUTHENTICATION - Firebase
+###############################################################################
+
+### Sign Up (Register new user)
+POST {{baseUrl}}/api/v1/auth/signup
+Content-Type: application/json
+
+{
+  "email": "test@edutech.com",
+  "password": "TestPassword123!",
+  "displayName": "Test User",
+  "role": "student"
+}
+
+### Login (Authenticate user)
+POST {{baseUrl}}/api/v1/auth/login
+Content-Type: application/json
+
+{
+  "email": "test@edutech.com",
+  "password": "TestPassword123!"
+}
+
+### Verify Firebase Token
+POST {{baseUrl}}/api/v1/auth/verify
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Refresh Token
+POST {{baseUrl}}/api/v1/auth/refresh
+Content-Type: application/json
+
+{
+  "refreshToken": "your_refresh_token_here"
+}
+
+### Logout
+POST {{baseUrl}}/api/v1/auth/logout
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+###############################################################################
+# STUDENT PROFILE CRUD
+###############################################################################
+
+### Create Student Profile
+POST {{baseUrl}}/api/v1/students/profile
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "firebaseUid": "firebase_uid_here",
+  "name": "John Doe",
+  "email": "john.doe@edutech.com",
+  "phone": "+1234567890",
+  "dateOfBirth": "2000-01-15",
+  "grade": "12",
+  "board": "CBSE",
+  "interests": ["Computer Science", "Mathematics", "Physics"],
+  "careerGoals": ["Software Engineer", "Data Scientist"],
+  "location": {
+    "city": "Mumbai",
+    "state": "Maharashtra",
+    "country": "India"
+  }
+}
+
+### Get Student Profile
+GET {{baseUrl}}/api/v1/students/profile/{{studentId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Update Student Profile
+PUT {{baseUrl}}/api/v1/students/profile/{{studentId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "interests": ["Computer Science", "AI/ML", "Data Science"],
+  "careerGoals": ["AI Engineer", "Data Scientist", "Research Scientist"]
+}
+
+### Delete Student Profile
+DELETE {{baseUrl}}/api/v1/students/profile/{{studentId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Get All Students (Admin only)
+GET {{baseUrl}}/api/v1/students
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+###############################################################################
+# AI PREDICTIONS & RECOMMENDATIONS
+###############################################################################
+
+### Personality Prediction
+POST {{aiEngineUrl}}/personality/predict
+Content-Type: application/json
+
+{
+  "answers": [4, 3, 5, 2, 4, 3, 5, 4, 3, 4],
+  "student_id": "{{studentId}}"
+}
+
+### Career Prediction
+POST {{aiEngineUrl}}/career/predict
+Content-Type: application/json
+
+{
+  "interests": ["technology", "problem-solving", "mathematics"],
+  "skills": ["python", "data analysis", "machine learning"],
+  "personality_traits": ["analytical", "creative", "logical"],
+  "academic_scores": {
+    "math": 95,
+    "science": 92,
+    "english": 85
+  }
+}
+
+### Course Recommendations
+POST {{aiEngineUrl}}/recommend/courses
+Content-Type: application/json
+
+{
+  "student_id": "{{studentId}}",
+  "career_goal": "Data Scientist",
+  "current_skills": ["python", "statistics"],
+  "budget": "free",
+  "time_available": "3-6 months"
+}
+
+### Skill Gap Analysis
+POST {{aiEngineUrl}}/recommend/skill-gap
+Content-Type: application/json
+
+{
+  "student_id": "{{studentId}}",
+  "target_role": "Full Stack Developer",
+  "current_skills": ["html", "css", "javascript", "react"]
+}
+
+### Generate Learning Roadmap
+POST {{aiEngineUrl}}/recommend/roadmap
+Content-Type: application/json
+
+{
+  "student_id": "{{studentId}}",
+  "career_goal": "Machine Learning Engineer",
+  "timeline": "12 months",
+  "learning_style": "hands-on"
+}
+
+###############################################################################
+# AI CHAT & EMOTION DETECTION
+###############################################################################
+
+### Chat with AI Assistant
+POST {{aiEngineUrl}}/chat/message
+Content-Type: application/json
+
+{
+  "student_id": "{{studentId}}",
+  "message": "What courses should I take to become a data scientist?",
+  "context": {
+    "current_grade": "12",
+    "interests": ["mathematics", "programming"]
+  }
+}
+
+### Get Chat History
+GET {{aiEngineUrl}}/chat/history/{{studentId}}
+Content-Type: application/json
+
+### Analyze Emotion from Text
+POST {{aiEngineUrl}}/emotion/analyze-text
+Content-Type: application/json
+
+{
+  "text": "I'm really excited about learning AI and machine learning!",
+  "student_id": "{{studentId}}"
+}
+
+### Analyze Emotion from Audio (upload)
+POST {{aiEngineUrl}}/emotion/analyze-audio
+Content-Type: multipart/form-data
+Authorization: Bearer {{authToken}}
+
+# Note: Use form data with audio file
+
+###############################################################################
+# COLLEGE FINDER
+###############################################################################
+
+### Search Colleges
+POST {{baseUrl}}/api/v1/colleges/search
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "location": "Mumbai",
+  "course": "Computer Science",
+  "budget": {
+    "min": 50000,
+    "max": 200000
+  },
+  "ranking": "top100",
+  "facilities": ["hostel", "library", "labs"]
+}
+
+### Get College Details
+GET {{baseUrl}}/api/v1/colleges/{{collegeId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Get Nearby Colleges (with Maps API)
+GET {{baseUrl}}/api/v1/colleges/nearby?lat=19.0760&lng=72.8777&radius=50
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Compare Colleges
+POST {{baseUrl}}/api/v1/colleges/compare
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "collegeIds": ["college_id_1", "college_id_2", "college_id_3"]
+}
+
+###############################################################################
+# SKILL ROADMAP & PDF REPORT
+###############################################################################
+
+### Get Skill Roadmap
+GET {{baseUrl}}/api/v1/roadmap/{{studentId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Generate Custom Roadmap
+POST {{baseUrl}}/api/v1/roadmap/generate
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "studentId": "{{studentId}}",
+  "careerGoal": "Full Stack Developer",
+  "timeframe": "6 months",
+  "currentLevel": "beginner"
+}
+
+### Generate PDF Report
+POST {{baseUrl}}/api/v1/reports/generate
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "studentId": "{{studentId}}",
+  "reportType": "career_assessment",
+  "includeRecommendations": true,
+  "includeCourses": true,
+  "includeRoadmap": true
+}
+
+### Download PDF Report
+GET {{baseUrl}}/api/v1/reports/{{reportId}}/download
+Authorization: Bearer {{authToken}}
+
+###############################################################################
+# EXTERNAL API INTEGRATIONS
+###############################################################################
+
+### Get Coursera Courses
+GET {{baseUrl}}/api/v1/courses/coursera?query=machine+learning
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Get Udemy Courses
+GET {{baseUrl}}/api/v1/courses/udemy?query=web+development&page=1&pageSize=10
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Get Course Details (Combined)
+GET {{baseUrl}}/api/v1/courses/{{courseId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+###############################################################################
+# PAYMENT INTEGRATION
+###############################################################################
+
+### Create Payment Order (Stripe)
+POST {{baseUrl}}/api/v1/payments/stripe/create-order
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "amount": 9999,
+  "currency": "usd",
+  "courseId": "course_id_here",
+  "studentId": "{{studentId}}"
+}
+
+### Create Payment Order (Razorpay)
+POST {{baseUrl}}/api/v1/payments/razorpay/create-order
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "amount": 49900,
+  "currency": "INR",
+  "courseId": "course_id_here",
+  "studentId": "{{studentId}}"
+}
+
+### Verify Payment (Stripe Webhook)
+POST {{baseUrl}}/api/v1/payments/stripe/webhook
+Content-Type: application/json
+Stripe-Signature: webhook_signature_here
+
+{
+  "type": "payment_intent.succeeded",
+  "data": {
+    "object": {
+      "id": "pi_xxx",
+      "amount": 9999,
+      "status": "succeeded"
+    }
+  }
+}
+
+### Verify Payment (Razorpay Webhook)
+POST {{baseUrl}}/api/v1/payments/razorpay/webhook
+Content-Type: application/json
+X-Razorpay-Signature: webhook_signature_here
+
+{
+  "event": "payment.captured",
+  "payload": {
+    "payment": {
+      "entity": {
+        "id": "pay_xxx",
+        "amount": 49900,
+        "status": "captured"
+      }
+    }
+  }
+}
+
+### Get Payment History
+GET {{baseUrl}}/api/v1/payments/history/{{studentId}}
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+###############################################################################
+# SOCKET.IO TESTING
+###############################################################################
+
+### Socket.IO Handshake Test
+# Note: Use a Socket.IO client library for actual testing
+# Example with curl (limited functionality):
+
+### Connect to Socket.IO
+GET {{socketUrl}}/socket.io/?EIO=4&transport=polling
+Content-Type: application/json
+
+### Send message via Socket.IO (use socket.io client)
+# socket.emit('join-room', { studentId: 'xxx' });
+# socket.emit('chat-message', { message: 'Hello', room: 'xxx' });
+
+###############################################################################
+# ADMIN ENDPOINTS
+###############################################################################
+
+### Get All Users (Admin)
+GET {{baseUrl}}/api/v1/admin/users
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Get Analytics Dashboard (Admin)
+GET {{baseUrl}}/api/v1/admin/analytics
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Get System Stats (Admin)
+GET {{baseUrl}}/api/v1/admin/stats
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+### Update User Role (Admin)
+PUT {{baseUrl}}/api/v1/admin/users/{{userId}}/role
+Content-Type: application/json
+Authorization: Bearer {{authToken}}
+
+{
+  "role": "admin"
+}
+
+###############################################################################
+# MISCELLANEOUS
+###############################################################################
+
+### Upload File (Student Document)
+POST {{baseUrl}}/api/v1/upload
+Content-Type: multipart/form-data
+Authorization: Bearer {{authToken}}
+
+# Use form data with file field
+
+### Get S3 Presigned URL
+GET {{baseUrl}}/api/v1/upload/presigned-url?fileName=document.pdf&fileType=application/pdf
+Authorization: Bearer {{authToken}}
+
+### Search (Global)
+GET {{baseUrl}}/api/v1/search?q=machine+learning&type=courses,colleges
+Content-Type: application/json
+Authorization: Bearer {{authToken}}

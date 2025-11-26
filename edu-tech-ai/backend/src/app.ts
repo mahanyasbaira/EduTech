@@ -37,6 +37,13 @@ app.use((req: Request, _res: Response, next: NextFunction) => {
 });
 
 // Routes
+app.get("/health", (_req, res) => {
+  res.json({ 
+    status: "ok", 
+    service: "backend",
+    timestamp: new Date().toISOString() 
+  });
+});
 app.use("/api/health", healthRouter);
 app.use("/api/auth", authRouter);
 app.use("/api/student", studentProfileRouter);
