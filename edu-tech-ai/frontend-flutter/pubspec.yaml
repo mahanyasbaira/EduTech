@@ -1,0 +1,11 @@
+name: edu_tech_ai_mobile
+description: Edu-Tech AI mobile interface for students, parents, and mentors.
+environment:
+  sdk: ">=3.0.0 <4.0.0"
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^0.15.0
+  firebase_auth: ^5.3.5
+  google_sign_in: ^7.2.0
+  provider: ^7.0.0

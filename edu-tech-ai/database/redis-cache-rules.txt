@@ -1,0 +1,10 @@
+# Redis cache rules for Edu-Tech AI
+
+# Student profile cache TTL
+student_profile:* => TTL 600 seconds
+
+# Chat session context expiration
+chat_session:* => TTL 3600 seconds
+
+# AI recommendation blending
+recommendation:* => TTL 1800 seconds

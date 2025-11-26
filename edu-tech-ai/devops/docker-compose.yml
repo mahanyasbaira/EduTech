@@ -1,0 +1,40 @@
+version: "3.9"
+services:
+  backend:
+    build:
+      context: ..
+      dockerfile: devops/docker/backend.Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      - NODE_ENV=development
+    depends_on:
+      - postgres
+      - redis
+      - mongo
+  ai-engine:
+    build:
+      context: ..
+      dockerfile: devops/docker/ai-engine.Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+    depends_on:
+      - redis
+  postgres:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_USER: edu
+      POSTGRES_PASSWORD: secret
+      POSTGRES_DB: edutech
+    ports:
+      - "5432:5432"
+  mongo:
+    image: mongo:7.0
+    ports:
+      - "27017:27017"
+  redis:
+    image: redis:8
+    ports:
+      - "6379:6379"
